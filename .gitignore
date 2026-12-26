@@ -1,0 +1,3 @@
+*.zip
+*.mcpb
+__pycache__/
