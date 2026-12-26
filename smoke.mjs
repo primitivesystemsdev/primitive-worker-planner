@@ -1,0 +1,140 @@
+// Offline check for the unpacked Worker Planner 1.0.0 bundle. Needs Node 22.24 or later.
+// Usage: node smoke.mjs "/absolute/path/to/unpacked directory"
+//
+// Verify the pinned files before executing them with your local permissions.
+// Review the code first. Node reopens these paths after the check. Use a private
+// directory whose contents and parent directories other users cannot change.
+import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
+import { once } from "node:events";
+import { lstatSync, readFileSync } from "node:fs";
+import { isAbsolute, join, resolve } from "node:path";
+import { isDeepStrictEqual } from "node:util";
+
+const FILES = {
+  "server.mjs": "82d837d505b4dd3952484d5f0f6bb80121331e7b16d0a68d91539430206103ce",
+  "comparison.html": "8efa83a9b635672a7c528496cdf98aa5a51f3236d5cd867e41b2f34ebb115a00",
+};
+const MAX_FILE_BYTES = 16 * 1024 * 1024;
+const MAX_OUTPUT_CHARS = 256 * 1024; // For the whole session, so it also bounds each line.
+const TIMEOUT_MS = 15_000;
+const PROTOCOL = "2025-11-25";
+const TOOL = "compare_worker_counts";
+// Known answers for 1 to 4 workers: [late at 60 s, late at 44 s, maxWaitMs, maxTotalMs, lastFinishMs].
+const ROWS = [[5, 6, 105_000, 120_000, 130_000], [1, 5, 47_000, 62_000, 72_000], [0, 1, 20_000, 45_000, 45_000], [0, 1, 8_000, 45_000, 45_000]];
+
+class Failure extends Error {} // Only these fixed messages are printed, never server output.
+function check(condition, message) { if (!condition) throw new Failure(message); }
+
+function verifyFiles(dir) {
+  const folder = lstatSync(dir, { throwIfNoEntry: false });
+  check(folder?.isDirectory(), "Choose a directory directly. The check rejects symbolic links.");
+  check(process.platform === "win32" || !(folder.mode & 0o022), "Others can write to the directory. Use a private one.");
+  for (const [name, hash] of Object.entries(FILES)) {
+    const file = lstatSync(join(dir, name), { throwIfNoEntry: false });
+    check(file?.isFile(), `${name} is missing, a symlink or not a regular file.`);
+    check(file.size <= MAX_FILE_BYTES, `${name} is too large.`);
+    check(createHash("sha256").update(readFileSync(join(dir, name))).digest("hex") === hash, `${name} does not match 1.0.0.`);
+  }
+}
+
+async function* readMessages(stdout) {
+  let partial = "", total = 0;
+  for await (const chunk of stdout.setEncoding("utf8")) {
+    check((total += chunk.length) <= MAX_OUTPUT_CHARS, "The server sent too much output.");
+    const lines = (partial + chunk).split("\n");
+    partial = lines.pop();
+    for (const line of lines) {
+      let message;
+      try { message = JSON.parse(line); } catch { throw new Failure("The server sent invalid JSON."); }
+      check(message?.jsonrpc === "2.0", "The server sent an invalid JSON-RPC message.");
+      yield message;
+    }
+  }
+  throw new Failure("The server closed its output early.");
+}
+
+function checkPlan(result, deadlineMs, firstOnTimeSlots, lateEvenWithoutWaiting) {
+  const label = `The ${deadlineMs} ms example`;
+  const { comparisons, ...summary } = result.structuredContent ?? {};
+  check(!result.isError && isDeepStrictEqual(summary, {
+    source: "example", deadlineMs, maxWorkers: 4, count: 6, lateEvenWithoutWaiting, firstOnTimeSlots,
+  }), `${label} returned the wrong summary.`);
+  check(Array.isArray(comparisons) && comparisons.length === 4, `${label} needs four comparisons.`);
+  for (const [i, [late60, late44, maxWaitMs, maxTotalMs, lastFinishMs]] of ROWS.entries()) {
+    // With six jobs the nearest-rank p95 is the largest observation.
+    check(isDeepStrictEqual(comparisons[i], {
+      slots: i + 1, late: deadlineMs === 60_000 ? late60 : late44,
+      maxWaitMs, p95WaitMs: maxWaitMs, maxTotalMs, p95TotalMs: maxTotalMs, lastFinishMs,
+    }), `${label} returned a different result with ${i+1} workers.`);
+  }
+}
+
+async function talk(child) {
+  const messages = readMessages(child.stdout);
+  const send = message => child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", ...message })}\n`);
+  let id = 0;
+  async function request(method, params) {
+    send({ id: ++id, method, params });
+    for (;;) {
+      const { value: message } = await messages.next();
+      if (typeof message.method === "string" && !("id" in message)) continue; // Notification.
+      check(message.id === id && message.result && !message.error, `${method} failed.`);
+      return message.result;
+    }
+  }
+  const hello = await request("initialize", {
+    protocolVersion: PROTOCOL, capabilities: {}, clientInfo: { name: "worker-planner-smoke", version: "1.0.0" },
+  });
+  check(hello.protocolVersion === PROTOCOL && hello.serverInfo?.name === "primitive-worker-planner" &&
+    hello.serverInfo.version === "1.0.0", "The server returned an unexpected identity or protocol version.");
+  send({ method: "notifications/initialized" });
+  const { tools } = await request("tools/list", {});
+  check(Array.isArray(tools) && tools.length === 1 && tools[0]?.name === TOOL, `Expected only the ${TOOL} tool.`);
+  for (const [deadlineMs, first, tooLong] of [[60_000, 3, 0], [44_000, null, 1]]) {
+    const input = { source: "example", deadlineMs, maxWorkers: 4 };
+    checkPlan(await request("tools/call", { name: TOOL, arguments: input }), deadlineMs, first, tooLong);
+  }
+}
+
+async function runServer(dir) {
+  const child = spawn(process.execPath, [join(dir, "server.mjs")], {
+    cwd: dir, shell: false, windowsHide: true, stdio: ["pipe", "pipe", "ignore"],
+    env: { NODE_V8_COVERAGE: undefined }, // Empty. Node would otherwise copy this one variable from the parent.
+  });
+  let timer;
+  const stopped = new Promise((_, reject) => {
+    const stop = message => () => reject(new Failure(message));
+    child.on("error", stop("The server could not be started or stopped."));
+    child.on("exit", stop("The server exited early."));
+    timer = setTimeout(stop("The server timed out."), TIMEOUT_MS);
+    for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) process.once(signal, stop("Interrupted."));
+    child.stdin.on("error", stop("The server closed its input early."));
+  });
+  try {
+    await Promise.race([talk(child), stopped]);
+  } finally {
+    clearTimeout(timer);
+    if (child.pid && child.exitCode === null && child.signalCode === null) {
+      const exited = once(child, "exit");
+      child.kill("SIGKILL");
+      await exited;
+    }
+    child.stdin?.destroy();
+    child.stdout?.destroy();
+  }
+}
+
+try {
+  const [major, minor] = process.versions.node.split(".").map(Number);
+  check(major > 22 || (major === 22 && minor >= 24), "Use Node 22.24 or later.");
+  const args = process.argv.slice(2);
+  check(args.length === 1 && isAbsolute(args[0]), 'Usage: node smoke.mjs "/absolute/path/to/unpacked directory"');
+  const dir = resolve(args[0]);
+  verifyFiles(dir);
+  await runServer(dir);
+  console.log("PASS. Files match 1.0.0. The example needs 3 workers at 60 s and has no fit at 44 s.");
+} catch (error) {
+  console.error(`Failed. ${error instanceof Failure ? error.message : `Unexpected local error (${error?.code ?? "no code"}).`}`);
+  process.exitCode = 1;
+}
