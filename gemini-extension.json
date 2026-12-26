@@ -1,13 +1,13 @@
 {
   "name": "primitive-worker-planner",
-  "version": "1.0.0",
-  "description": "Compare queue waits and missed deadlines before moving a slow request to a background worker. Replay six sample jobs or your own timings locally.",
+  "version": "1.1.0",
+  "description": "Decide where a background job could run. Compare queue waits and missed deadlines with six sample jobs or your own timings. Both tools run locally.",
   "mcpServers": {
     "worker_planner": {
       "command": "node",
       "args": ["${extensionPath}/server.mjs"],
       "cwd": "${extensionPath}",
-      "includeTools": ["compare_worker_counts"]
+      "includeTools": ["compare_worker_counts", "choose_worker_placement"]
     }
   }
 }

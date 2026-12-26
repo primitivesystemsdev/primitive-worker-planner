@@ -1,4 +1,4 @@
-// Offline check for the unpacked Worker Planner 1.0.0 bundle. Needs Node 22.24 or later.
+// Offline check for the unpacked Worker Planner 1.1.0 bundle. Needs Node 22.24 or later.
 // Usage: node smoke.mjs "/absolute/path/to/unpacked directory"
 //
 // Verify the pinned files before executing them with your local permissions.
@@ -12,14 +12,16 @@ import { isAbsolute, join, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 
 const FILES = {
-  "server.mjs": "82d837d505b4dd3952484d5f0f6bb80121331e7b16d0a68d91539430206103ce",
+  "gemini-extension.json": "d5d23abd43dd3c678cf1011f125bd1f5b6a77712a894e28bfcfe92ec94c0925f",
+  "server.mjs": "f5991e4c97f7e02f129188e4750bd90113d6ab5cf08b4f83f8c665d09734d5bd",
   "comparison.html": "8efa83a9b635672a7c528496cdf98aa5a51f3236d5cd867e41b2f34ebb115a00",
 };
 const MAX_FILE_BYTES = 16 * 1024 * 1024;
 const MAX_OUTPUT_CHARS = 256 * 1024; // For the whole session, so it also bounds each line.
 const TIMEOUT_MS = 15_000;
 const PROTOCOL = "2025-11-25";
-const TOOL = "compare_worker_counts";
+const SIZING = "compare_worker_counts";
+const PLACEMENT = "choose_worker_placement";
 // Known answers for 1 to 4 workers: [late at 60 s, late at 44 s, maxWaitMs, maxTotalMs, lastFinishMs].
 const ROWS = [[5, 6, 105_000, 120_000, 130_000], [1, 5, 47_000, 62_000, 72_000], [0, 1, 20_000, 45_000, 45_000], [0, 1, 8_000, 45_000, 45_000]];
 
@@ -34,7 +36,7 @@ function verifyFiles(dir) {
     const file = lstatSync(join(dir, name), { throwIfNoEntry: false });
     check(file?.isFile(), `${name} is missing, a symlink or not a regular file.`);
     check(file.size <= MAX_FILE_BYTES, `${name} is too large.`);
-    check(createHash("sha256").update(readFileSync(join(dir, name))).digest("hex") === hash, `${name} does not match 1.0.0.`);
+    check(createHash("sha256").update(readFileSync(join(dir, name))).digest("hex") === hash, `${name} does not match 1.1.0.`);
   }
 }
 
@@ -70,6 +72,33 @@ function checkPlan(result, deadlineMs, firstOnTimeSlots, lateEvenWithoutWaiting)
   }
 }
 
+async function checkPlacement(request) {
+  const facts = {
+    mayRunInRequest: false, existingQueueMeetsDeadline: false, mayRunInBrowser: false, sharedPrivateDisk: false,
+    calculation: "standalone_typescript", jobSize: "small", data: "non_sensitive",
+  };
+  const call = input => request("tools/call", { name: PLACEMENT, arguments: input });
+  for (const [change, expected] of [
+    [{}, "compare_hosted"],
+    [{ existingQueueMeetsDeadline: true }, "existing_queue"],
+    [{ mayRunInRequest: true }, "inline"],
+    [{ mayRunInBrowser: true }, "browser"],
+    [{ sharedPrivateDisk: true }, "local_worker"],
+    [{ data: "sensitive" }, "database_queue"],
+    [{ data: "unknown" }, "database_queue"],
+    [{ jobSize: "unknown" }, "database_queue"],
+  ]) {
+    const result = await call({ ...facts, ...change });
+    const { path, reason, nextCheck, guide } = result.structuredContent ?? {};
+    const text = result.content?.[0]?.text;
+    check(!result.isError && path === expected && typeof text === "string" &&
+      [reason, nextCheck, guide].every(value => typeof value === "string" && value.trim() && text.includes(value)),
+      `Expected a ${expected} result with a reason, next check and guide.`);
+  }
+  const { data, ...missing } = facts;
+  check((await call(missing)).isError === true, "Expected a missing sensitivity label to be rejected.");
+}
+
 async function talk(child) {
   const messages = readMessages(child.stdout);
   const send = message => child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", ...message })}\n`);
@@ -84,16 +113,19 @@ async function talk(child) {
     }
   }
   const hello = await request("initialize", {
-    protocolVersion: PROTOCOL, capabilities: {}, clientInfo: { name: "worker-planner-smoke", version: "1.0.0" },
+    protocolVersion: PROTOCOL, capabilities: {}, clientInfo: { name: "worker-planner-smoke", version: "1.1.0" },
   });
   check(hello.protocolVersion === PROTOCOL && hello.serverInfo?.name === "primitive-worker-planner" &&
-    hello.serverInfo.version === "1.0.0", "The server returned an unexpected identity or protocol version.");
+    hello.serverInfo.version === "1.1.0", "The server returned an unexpected identity or protocol version.");
   send({ method: "notifications/initialized" });
   const { tools } = await request("tools/list", {});
-  check(Array.isArray(tools) && tools.length === 1 && tools[0]?.name === TOOL, `Expected only the ${TOOL} tool.`);
+  check(Array.isArray(tools) && tools.length === 2 && [SIZING, PLACEMENT].every(name =>
+    tools.some(tool => tool?.name === name && tool.annotations?.readOnlyHint === true)),
+    "Expected only the two read-only planner tools.");
+  await checkPlacement(request);
   for (const [deadlineMs, first, tooLong] of [[60_000, 3, 0], [44_000, null, 1]]) {
     const input = { source: "example", deadlineMs, maxWorkers: 4 };
-    checkPlan(await request("tools/call", { name: TOOL, arguments: input }), deadlineMs, first, tooLong);
+    checkPlan(await request("tools/call", { name: SIZING, arguments: input }), deadlineMs, first, tooLong);
   }
 }
 
@@ -133,7 +165,7 @@ try {
   const dir = resolve(args[0]);
   verifyFiles(dir);
   await runServer(dir);
-  console.log("PASS. Files match 1.0.0. The example needs 3 workers at 60 s and has no fit at 44 s.");
+  console.log("PASS. Files match 1.1.0. All six placement paths passed. The example needs 3 workers at 60 s and has no fit at 44 s.");
 } catch (error) {
   console.error(`Failed. ${error instanceof Failure ? error.message : `Unexpected local error (${error?.code ?? "no code"}).`}`);
   process.exitCode = 1;
