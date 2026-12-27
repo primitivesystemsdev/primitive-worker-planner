@@ -1,5 +1,5 @@
 // Offline check for the unpacked Worker Planner 1.1.0 bundle. Needs Node 22.24 or later.
-// Usage: node smoke.mjs "/absolute/path/to/unpacked directory"
+// Usage: node smoke.mjs "/absolute/path/to/unpacked directory" [--report gemini|mcpb]
 //
 // Verify the pinned files before executing them with your local permissions.
 // Review the code first. Node reopens these paths after the check. Use a private
@@ -11,8 +11,11 @@ import { lstatSync, readFileSync } from "node:fs";
 import { isAbsolute, join, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 
+const MANIFESTS = {
+  gemini: { "gemini-extension.json": "d5d23abd43dd3c678cf1011f125bd1f5b6a77712a894e28bfcfe92ec94c0925f" },
+  mcpb: { "manifest.json": "2588fa93d38aa80f66c9237a9fbc74e70b4f292e1c839d42d719caa4a85c9327" },
+};
 const FILES = {
-  "gemini-extension.json": "d5d23abd43dd3c678cf1011f125bd1f5b6a77712a894e28bfcfe92ec94c0925f",
   "server.mjs": "f5991e4c97f7e02f129188e4750bd90113d6ab5cf08b4f83f8c665d09734d5bd",
   "comparison.html": "8efa83a9b635672a7c528496cdf98aa5a51f3236d5cd867e41b2f34ebb115a00",
 };
@@ -28,11 +31,11 @@ const ROWS = [[5, 6, 105_000, 120_000, 130_000], [1, 5, 47_000, 62_000, 72_000],
 class Failure extends Error {} // Only these fixed messages are printed, never server output.
 function check(condition, message) { if (!condition) throw new Failure(message); }
 
-function verifyFiles(dir) {
+function verifyFiles(dir, format) {
   const folder = lstatSync(dir, { throwIfNoEntry: false });
   check(folder?.isDirectory(), "Choose a directory directly. The check rejects symbolic links.");
   check(process.platform === "win32" || !(folder.mode & 0o022), "Others can write to the directory. Use a private one.");
-  for (const [name, hash] of Object.entries(FILES)) {
+  for (const [name, hash] of Object.entries({ ...MANIFESTS[format], ...FILES })) {
     const file = lstatSync(join(dir, name), { throwIfNoEntry: false });
     check(file?.isFile(), `${name} is missing, a symlink or not a regular file.`);
     check(file.size <= MAX_FILE_BYTES, `${name} is too large.`);
@@ -72,13 +75,18 @@ function checkPlan(result, deadlineMs, firstOnTimeSlots, lateEvenWithoutWaiting)
   }
 }
 
-async function checkPlacement(request) {
+async function checkPlacement(request, report) {
   const facts = {
     mayRunInRequest: false, existingQueueMeetsDeadline: false, mayRunInBrowser: false, sharedPrivateDisk: false,
     calculation: "standalone_typescript", jobSize: "small", data: "non_sensitive",
   };
   const call = input => request("tools/call", { name: PLACEMENT, arguments: input });
-  for (const [change, expected] of [
+  const cases = report ? [
+    [{ existingQueueMeetsDeadline: true }, "existing_queue", "workingQueue"],
+    [{ sharedPrivateDisk: true }, "local_worker", "oneMachine"],
+    [{ calculation: "other", data: "unknown", jobSize: "unknown" }, "database_queue", "liveOrders"],
+    [{}, "compare_hosted", "fixedSnapshot"],
+  ] : [
     [{}, "compare_hosted"],
     [{ existingQueueMeetsDeadline: true }, "existing_queue"],
     [{ mayRunInRequest: true }, "inline"],
@@ -87,19 +95,23 @@ async function checkPlacement(request) {
     [{ data: "sensitive" }, "database_queue"],
     [{ data: "unknown" }, "database_queue"],
     [{ jobSize: "unknown" }, "database_queue"],
-  ]) {
+  ];
+  const choices = {};
+  for (const [change, expected, label] of cases) {
     const result = await call({ ...facts, ...change });
     const { path, reason, nextCheck, guide } = result.structuredContent ?? {};
     const text = result.content?.[0]?.text;
     check(!result.isError && path === expected && typeof text === "string" &&
       [reason, nextCheck, guide].every(value => typeof value === "string" && value.trim() && text.includes(value)),
       `Expected a ${expected} result with a reason, next check and guide.`);
+    if (label) choices[label] = { path, reason, nextCheck, guide };
   }
+  if (report) return choices;
   const { data, ...missing } = facts;
   check((await call(missing)).isError === true, "Expected a missing sensitivity label to be rejected.");
 }
 
-async function talk(child) {
+async function talk(child, report) {
   const messages = readMessages(child.stdout);
   const send = message => child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", ...message })}\n`);
   let id = 0;
@@ -122,14 +134,22 @@ async function talk(child) {
   check(Array.isArray(tools) && tools.length === 2 && [SIZING, PLACEMENT].every(name =>
     tools.some(tool => tool?.name === name && tool.annotations?.readOnlyHint === true)),
     "Expected only the two read-only planner tools.");
-  await checkPlacement(request);
+  const choices = await checkPlacement(request, report);
+  if (report) {
+    const runMs = 90_000, deadlineMs = 10_000;
+    const input = { source: "timings", deadlineMs, maxWorkers: 1, jobs: [{ arrivalMs: 0, runMs }] };
+    const result = await request("tools/call", { name: SIZING, arguments: input });
+    const { lateEvenWithoutWaiting } = result.structuredContent ?? {};
+    check(!result.isError && lateEvenWithoutWaiting === 1, "Expected the report to miss the request deadline.");
+    return { runMs, deadlineMs, lateEvenWithoutWaiting, choices };
+  }
   for (const [deadlineMs, first, tooLong] of [[60_000, 3, 0], [44_000, null, 1]]) {
     const input = { source: "example", deadlineMs, maxWorkers: 4 };
     checkPlan(await request("tools/call", { name: SIZING, arguments: input }), deadlineMs, first, tooLong);
   }
 }
 
-async function runServer(dir) {
+async function runServer(dir, report) {
   const child = spawn(process.execPath, [join(dir, "server.mjs")], {
     cwd: dir, shell: false, windowsHide: true, stdio: ["pipe", "pipe", "ignore"],
     env: { NODE_V8_COVERAGE: undefined }, // Empty. Node would otherwise copy this one variable from the parent.
@@ -144,7 +164,7 @@ async function runServer(dir) {
     child.stdin.on("error", stop("The server closed its input early."));
   });
   try {
-    await Promise.race([talk(child), stopped]);
+    return await Promise.race([talk(child, report), stopped]);
   } finally {
     clearTimeout(timer);
     if (child.pid && child.exitCode === null && child.signalCode === null) {
@@ -161,11 +181,14 @@ try {
   const [major, minor] = process.versions.node.split(".").map(Number);
   check(major > 22 || (major === 22 && minor >= 24), "Use Node 22.24 or later.");
   const args = process.argv.slice(2);
-  check(args.length === 1 && isAbsolute(args[0]), 'Usage: node smoke.mjs "/absolute/path/to/unpacked directory"');
+  const report = args.length === 3 && args[1] === "--report" && Object.hasOwn(MANIFESTS, args[2]);
+  check((args.length === 1 || report) && isAbsolute(args[0]),
+    'Usage: node smoke.mjs "/absolute/path/to/unpacked directory" [--report gemini|mcpb]');
   const dir = resolve(args[0]);
-  verifyFiles(dir);
-  await runServer(dir);
-  console.log("PASS. Files match 1.1.0. All six placement paths passed. The example needs 3 workers at 60 s and has no fit at 44 s.");
+  verifyFiles(dir, report ? args[2] : "gemini");
+  const result = await runServer(dir, report);
+  if (report) console.log(JSON.stringify(result, null, 2));
+  else console.log("PASS. Files match 1.1.0. All six placement paths passed. The example needs 3 workers at 60 s and has no fit at 44 s.");
 } catch (error) {
   console.error(`Failed. ${error instanceof Failure ? error.message : `Unexpected local error (${error?.code ?? "no code"}).`}`);
   process.exitCode = 1;

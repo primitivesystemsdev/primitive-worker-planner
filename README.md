@@ -8,7 +8,7 @@ adds two local MCP tools. Use `choose_worker_placement` to decide where to
 run a job and `compare_worker_counts` to check whether a queue can meet a
 deadline. Neither tool starts jobs, inspects your project or provisions workers.
 
-[Check the release offline](#verify-the-release-offline) before you connect it.
+[Try a 90-second report offline](#try-a-90-second-report-offline) before you connect it.
 You can also [try the six reports in a browser](https://primitivesystemsdev.github.io/examples/).
 
 ## Install for a project
@@ -94,6 +94,43 @@ Measure those in your own system before relying on an estimate.
 To remove the extension, run `gemini extensions uninstall primitive-worker-planner`
 and restart Gemini CLI.
 
+## Try a 90-second report offline
+
+Use Node 22.24 or later. Start with a [verified Gemini ZIP](#verify-the-release-offline)
+or the [unpacked 1.1.0 bundle for OpenCode](https://github.com/primitivesystemsdev/examples/blob/main/examples/worker-planner/README.md#get-the-files).
+No model, account, npm install or editor configuration is needed.
+
+Download [the current `smoke.mjs`](https://raw.githubusercontent.com/primitivesystemsdev/primitive-worker-planner/main/smoke.mjs)
+separately into an empty private folder. Review the script and server. Check
+`shasum -a 256 smoke.mjs` on macOS or `sha256sum smoke.mjs` on Linux.
+Stop unless the first column is
+
+`2306a14848c44f6f6782782eb4512fe87d75bc864674be8ce302ac5855d12c61`
+
+Pass the absolute path to the folder containing `server.mjs`. Use `mcpb`
+instead of `gemini` for the OpenCode bundle.
+
+```sh
+node smoke.mjs "/absolute/path/to/unpacked folder" --report gemini
+```
+
+This checks the selected manifest, chart and server before asking the local
+planner about one synthetic 90-second job. It never runs the job. A 10-second
+request cannot wait for it, even with an empty queue (`lateEvenWithoutWaiting: 1`).
+The report must finish after the tab closes. Read `nextCheck` and `guide` for
+the case that fits.
+
+- `workingQueue` keeps the existing queue if it meets the completion deadline.
+- `oneMachine` uses a shared private directory on persistent local disk.
+- `liveOrders` keeps database access with a worker that can read the orders.
+- `fixedSnapshot` compares two hosts for a small, non-sensitive TypeScript calculation.
+
+For a first Next.js job, [try the offline report kit](https://github.com/primitivesystemsdev/examples/releases/tag/next-offline-c1dea2ef).
+Follow its checksum and `START.md` instructions on macOS or Linux with
+Node 24.24+ in the 24.x line.
+Choose the orders test for `liveOrders` or the TypeScript test for `fixedSnapshot`.
+Both recover a result after a lost reply with no live job.
+
 ## Verify the release offline
 
 Use the **primitive-worker-planner.zip** [release asset](https://github.com/primitivesystemsdev/primitive-worker-planner/releases/tag/v1.1.0).
@@ -106,10 +143,10 @@ column matches this SHA-256 digest.
 
 `99c9874f96ece162b1f4d2ad555bbc1338540d579c91ed672b46a179cd73aaf5`
 
-Extract the ZIP into a new private folder only you can change. Review
-[the offline check](smoke.mjs) and the server before running them. From a
-checkout of `v1.1.0`, pass the absolute path of the folder that contains
-`gemini-extension.json` and `server.mjs`.
+Extract the ZIP into a new private folder only you can change. To check
+the Gemini extension, use [the verified script](#try-a-90-second-report-offline)
+or a checkout of `v1.1.0`. Review it and the server before running them. Pass
+the absolute path to the folder with `gemini-extension.json` and `server.mjs`.
 
 ```sh
 node smoke.mjs "/absolute/path/to/unpacked folder"
