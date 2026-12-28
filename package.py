@@ -5,7 +5,8 @@ from pathlib import Path
 import sys
 from zipfile import ZipFile, ZipInfo
 
-PLANNER = "970f6fee169f1931ddf4d798e19eb445b8e54eb86086937ae61d7f80fd2098d7"
+VERSION = "1.3.0"
+PLANNER = "f77c2fd1e14670c03c6dddae2fc69a3958033bff17506755ad53b89ff431b4de"
 FILES = ("server.mjs", "comparison.html", "LICENSE", "THIRD-PARTY-NOTICES.txt")
 MANIFEST = "gemini-extension.json"
 
@@ -13,14 +14,14 @@ MANIFEST = "gemini-extension.json"
 def package(source, destination):
     with source.open("rb") as bundle:
         if sha256(bundle.read()).hexdigest() != PLANNER:
-            raise SystemExit("Expected the original Worker Planner 1.2.0 MCPB.")
+            raise SystemExit(f"Expected the original Worker Planner {VERSION} MCPB.")
         bundle.seek(0)
         with ZipFile(bundle) as archive:
             files = {name: archive.read(name) for name in FILES}
     files[MANIFEST] = Path(__file__).with_name(MANIFEST).read_bytes()
     config = json.loads(files[MANIFEST])
-    if config["name"] != "primitive-worker-planner" or config["version"] != "1.2.0":
-        raise SystemExit("Expected the primitive-worker-planner 1.2.0 manifest.")
+    if config["name"] != "primitive-worker-planner" or config["version"] != VERSION:
+        raise SystemExit(f"Expected the primitive-worker-planner {VERSION} manifest.")
     with ZipFile(destination, "x") as archive:
         for name, data in files.items():
             member = ZipInfo(name)
