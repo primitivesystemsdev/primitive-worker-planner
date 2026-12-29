@@ -25,20 +25,38 @@ Use Node.js 22.24.0 or newer and an existing Gemini CLI setup. Review the
 [manifest](gemini-extension.json) and the [planner source][planner-source].
 If you already have this planner connected, keep one copy.
 
-Gemini CLI installs extensions for your user and enables them globally by
-default. For a fresh install, run these commands from a trusted project to
-limit the extension to that workspace. Stop on any error. Review the permission
-prompt and keep your organization's extension policies in place.
+**Need this in just one project?** [Try the planner offline](#try-a-90-second-report-offline)
+if you can’t allow it in other folders. Gemini CLI enables new extensions
+by default. In Gemini CLI 0.74.1 on macOS, disabling the extension for the
+user covered folders under the home directory. A folder outside it still
+showed the extension as enabled.
 
-```sh
-gemini extensions install https://github.com/primitivesystemsdev/primitive-worker-planner --ref v1.3.1 &&
-gemini extensions disable primitive-worker-planner --scope user &&
-gemini extensions enable primitive-worker-planner --scope workspace
-```
+For a fresh install, start in a trusted project under your home directory.
+Check your organization’s policy, review the permission prompt and stop
+on any error.
 
 If the release download fails, decline a fallback clone. The Git checkout
 contains the packager. The [release ZIP](https://github.com/primitivesystemsdev/primitive-worker-planner/releases/tag/v1.3.1)
 contains the bundled server.
+
+```sh
+gemini extensions install https://github.com/primitivesystemsdev/primitive-worker-planner --ref v1.3.1 &&
+gemini extensions disable primitive-worker-planner --scope user &&
+gemini extensions enable primitive-worker-planner --scope workspace &&
+gemini extensions list
+```
+
+Check the row for `primitive-worker-planner (1.3.1)`. Run
+`gemini extensions list` again from another project before starting a chat.
+
+| Where you run it | Enabled (User) | Enabled (Workspace) |
+| --- | --- | --- |
+| The chosen project or a folder inside it | false | true |
+| Another project under your home directory | false | false |
+
+Check any work folders on other drives too. If the extension is active
+somewhere you don’t want it, remove it with
+`gemini extensions uninstall primitive-worker-planner` and use the offline check.
 
 Restart Gemini CLI. Use `/mcp` to check that `worker_planner` exposes
 `choose_worker_placement` and `compare_worker_counts`. The planner needs no
