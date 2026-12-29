@@ -15,7 +15,8 @@ run a job and `compare_worker_counts` to check whether a queue can meet a
 deadline. Neither tool starts jobs, inspects your project or provisions workers.
 
 [Try a 90-second report offline](#try-a-90-second-report-offline) before you connect it.
-Or [choose between your own query and a sample route](#preview-a-report-route-before-choosing-a-database).
+[Try a first local worker](#recover-a-local-forecast) or
+[choose between your own query and a sample route](#preview-a-report-route-before-choosing-a-database).
 You can also [try the six reports in a browser](https://primitivesystemsdev.github.io/examples/).
 
 ## Install for a project
@@ -30,13 +31,13 @@ limit the extension to that workspace. Stop on any error. Review the permission
 prompt and keep your organization's extension policies in place.
 
 ```sh
-gemini extensions install https://github.com/primitivesystemsdev/primitive-worker-planner --ref v1.3.0 &&
+gemini extensions install https://github.com/primitivesystemsdev/primitive-worker-planner --ref v1.3.1 &&
 gemini extensions disable primitive-worker-planner --scope user &&
 gemini extensions enable primitive-worker-planner --scope workspace
 ```
 
 If the release download fails, decline a fallback clone. The Git checkout
-contains the packager. The [release ZIP](https://github.com/primitivesystemsdev/primitive-worker-planner/releases/tag/v1.3.0)
+contains the packager. The [release ZIP](https://github.com/primitivesystemsdev/primitive-worker-planner/releases/tag/v1.3.1)
 contains the bundled server.
 
 Restart Gemini CLI. Use `/mcp` to check that `worker_planner` exposes
@@ -117,12 +118,39 @@ First Worker 0.52.0. Review the generated route before running `example.test`.
 The tests check that the route rejects requests without an owner. They need
 no database and never save a job.
 
-For a shared private disk, the optional example walks through a
-local forecast. If you already tried saving `demo-1`, confirm it from the
-original folder with unchanged files. If confirmation returns `succeeded`,
-skip the worker step. For `pending`, run it once only if no worker is active,
-then confirm again. Stop on errors, a missing ID or a conflict even if the
-command exits successfully.
+## Recover a local forecast
+
+**Already tried saving the forecast?** Keep the generated files, including on
+1.3.0. Skip setup and save. From the original folder containing
+`forecast-worker/`, check `demo-1` against the unchanged input.
+
+```sh
+node forecast-worker/first-job/worker.mjs confirm demo-1 < forecast-worker/sample.json
+```
+
+If a failed pickup suggests a bare `first-job/` path, ignore it here. It can
+show a different queue’s `demo-1`. Stop on an error, missing ID or conflict
+even if confirmation exits successfully.
+
+**First time?** To see the steps for one machine with a shared private disk,
+use the [verified 1.3.1 script and unpacked ZIP](#try-a-90-second-report-offline).
+For the matching MCPB, replace `gemini` with `mcpb`.
+
+```sh
+node smoke-1.3.1.mjs "/absolute/path/to/unpacked folder" --forecast gemini
+```
+
+This prints the planner’s instructions as JSON. It downloads nothing and runs
+no job. Review the commands individually. To try them, use Bash or Zsh with
+Node 24.24+ on 24.x or 26.15.1+ on 26.x and npm 11.
+
+1. With permission, run `setup` in a new empty private folder. It may download
+   First Worker 0.64.0. Follow `review` before running generated code.
+2. Run `save` once. Close the terminal. In the same folder, run `confirm` above.
+3. Only for `pending` with no active worker, fix any previous failure and use
+   `run` once. Confirm again even after an interruption. For `succeeded`, skip
+   pickup and use `result`. Expect 623 stockouts in 10,000 simulated months
+   and a total shortfall of 9,774.
 
 ## Try a report deadline
 
@@ -152,23 +180,23 @@ and restart Gemini CLI.
 ## Try a 90-second report offline
 
 Use Node 22.24 or later. Start with a [verified Gemini ZIP](#verify-the-release-offline)
-or the [original 1.3.0 MCPB](#build-from-the-original-planner). If you use
+or the [original 1.3.1 MCPB](#build-from-the-original-planner). If you use
 the MCPB, check its digest below and unpack it as a ZIP into a new private
 folder. Stop if the digest differs.
 No model, account, npm install or editor configuration is needed.
 
-Download [the 1.3.0 `smoke-1.3.mjs`](https://raw.githubusercontent.com/primitivesystemsdev/primitive-worker-planner/v1.3.0/smoke-1.3.mjs)
+Download [the 1.3.1 `smoke-1.3.1.mjs`](https://raw.githubusercontent.com/primitivesystemsdev/primitive-worker-planner/v1.3.1/smoke-1.3.1.mjs)
 separately into an empty private folder. Review the script and server. Check
-`shasum -a 256 smoke-1.3.mjs` on macOS or `sha256sum smoke-1.3.mjs` on Linux.
+`shasum -a 256 smoke-1.3.1.mjs` on macOS or `sha256sum smoke-1.3.1.mjs` on Linux.
 Stop unless the first column is
 
-`cc877f047fdc8140f0a83d93b4a31c37d45d4f51c1e3b45cc3feb4ef83e69512`
+`78df14e78592b5df76ce7380f2f9c35d90557c724f094a4d3f467c77c6b7713e`
 
 Pass the absolute path to the folder containing `server.mjs`. Use `mcpb`
 instead of `gemini` for the original MCPB.
 
 ```sh
-node smoke-1.3.mjs "/absolute/path/to/unpacked folder" --report gemini
+node smoke-1.3.1.mjs "/absolute/path/to/unpacked folder" --report gemini
 ```
 
 This checks all five files before asking the local planner about one
@@ -190,7 +218,7 @@ Both recover a result after a lost reply with no live job.
 
 ## Verify the release offline
 
-Use the **primitive-worker-planner.zip** [release asset](https://github.com/primitivesystemsdev/primitive-worker-planner/releases/tag/v1.3.0).
+Use the **primitive-worker-planner.zip** [release asset](https://github.com/primitivesystemsdev/primitive-worker-planner/releases/tag/v1.3.1).
 Skip the automatic source archives.
 
 The ZIP is unsigned. From the download directory, run
@@ -198,21 +226,27 @@ The ZIP is unsigned. From the download directory, run
 `sha256sum primitive-worker-planner.zip` on Linux. Stop unless the first
 column matches this SHA-256 digest.
 
-`2fefbff5486f6dd33aa6e961f5d6ecabd8a5859eccf2666f41740acb518c10dc`
+`8e987dcf8a3d3896b6c3114a5e404c8396bff7723c1d0d983b31ccb1a1637f4a`
 
 Extract the ZIP into a new private folder only you can change. To check
 the Gemini extension, use [the verified script](#try-a-90-second-report-offline)
-or a checkout of `v1.3.0`. Review it and the server before running them. Pass
+or a checkout of `v1.3.1`. Review it and the server before running them. Pass
 the absolute path to the folder with `gemini-extension.json` and `server.mjs`.
 
 ```sh
-node smoke-1.3.mjs "/absolute/path/to/unpacked folder"
+node smoke-1.3.1.mjs "/absolute/path/to/unpacked folder"
 ```
 
 It checks all five files before starting the local server with your
 permissions. It tests all six placement options and both
 sample deadlines. It checks the optional examples without running their
 commands. It needs no Gemini session.
+
+Already using 1.3.0? Keep the [1.3.0 ZIP](https://github.com/primitivesystemsdev/primitive-worker-planner/releases/tag/v1.3.0)
+or [1.3.0 MCPB](https://github.com/primitivesystemsdev/examples/releases/download/worker-planner-v1.3.0/primitive-worker-planner-1.3.0.mcpb)
+with the [1.3.0 instructions](https://github.com/primitivesystemsdev/primitive-worker-planner/blob/v1.3.0/README.md#try-a-90-second-report-offline)
+and [smoke-1.3.mjs](https://raw.githubusercontent.com/primitivesystemsdev/primitive-worker-planner/v1.3.0/smoke-1.3.mjs).
+The new script checks 1.3.1 only.
 
 For the [1.2.0 ZIP](https://github.com/primitivesystemsdev/primitive-worker-planner/releases/tag/v1.2.0)
 or [1.2.0 MCPB](https://github.com/primitivesystemsdev/examples/releases/download/worker-planner-v1.2.0/primitive-worker-planner-1.2.0.mcpb),
@@ -224,16 +258,16 @@ for that version.
 
 ## Build from the original planner
 
-Download the [original Worker Planner 1.3.0 MCPB](https://github.com/primitivesystemsdev/examples/releases/download/worker-planner-v1.3.0/primitive-worker-planner-1.3.0.mcpb)
+Download the [original Worker Planner 1.3.1 MCPB](https://github.com/primitivesystemsdev/examples/releases/download/worker-planner-v1.3.1/primitive-worker-planner-1.3.1.mcpb)
 and check its SHA-256 digest before unpacking or building. Stop unless it matches
 
-`f77c2fd1e14670c03c6dddae2fc69a3958033bff17506755ad53b89ff431b4de`
+`ca12b1036fdce684508ac03591babd10d9f851acc74055618b71bc3bdb99f8b1`
 
-Check out this repository at `v1.3.0`. In the checkout, use Python 3 with
+Check out this repository at `v1.3.1`. In the checkout, use Python 3 with
 the downloaded file in the parent directory.
 
 ```sh
-python3 package.py ../primitive-worker-planner-1.3.0.mcpb rebuilt.zip
+python3 package.py ../primitive-worker-planner-1.3.1.mcpb rebuilt.zip
 ```
 
 Compare the printed hash with the release hash. The packager checks the
@@ -248,7 +282,7 @@ The [MIT license](LICENSE) covers this first-party example, including
 The bundled [Worker Planner][planner-source]
 retains its license and third-party notices.
 
-[planner-source]: https://github.com/primitivesystemsdev/examples/tree/fce29af429c2030d625591dd95323ed5e98e5de8/examples/worker-planner
+[planner-source]: https://github.com/primitivesystemsdev/examples/tree/worker-planner-v1.3.1/examples/worker-planner
 [query]: https://github.com/primitivesystemsdev/examples/blob/fce29af429c2030d625591dd95323ed5e98e5de8/examples/postgres-report/README.md#use-your-own-tables
 [setup]: https://github.com/primitivesystemsdev/examples/blob/fce29af429c2030d625591dd95323ed5e98e5de8/examples/first-worker-package/README.md#bring-your-own-postgresql-query
 [bills]: https://github.com/primitivesystemsdev/examples/blob/fce29af429c2030d625591dd95323ed5e98e5de8/examples/postgres-report/README.md#try-a-query
