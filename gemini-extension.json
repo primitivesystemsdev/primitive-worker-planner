@@ -1,7 +1,7 @@
 {
   "name": "primitive-worker-planner",
-  "version": "1.4.0",
-  "description": "Choose where a background job runs, plan a monthly Next.js report on PostgreSQL or compare queue waits against a deadline. Both tools run locally.",
+  "version": "1.5.0",
+  "description": "Choose where a background job runs, plan a Next.js or SvelteKit report, or compare queue waits against a deadline. Both tools run locally.",
   "mcpServers": {
     "worker_planner": {
       "command": "node",
