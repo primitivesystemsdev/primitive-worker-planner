@@ -5,8 +5,8 @@ from pathlib import Path
 import sys
 from zipfile import ZipFile, ZipInfo
 
-VERSION = "1.4.0"
-PLANNER = "d12e12fa263d80ceadf59ac4a8506b3b8490244bb42d6979eb392a898a02ecf6"
+VERSION = "1.5.0"
+PLANNER = "b3dfe958e116cb0ce5011d44cebd2d6de786d78b25a78cb3e41877dd4dceb26b"
 FILES = ("server.mjs", "comparison.html", "LICENSE", "THIRD-PARTY-NOTICES.txt")
 MANIFEST = "gemini-extension.json"
 
