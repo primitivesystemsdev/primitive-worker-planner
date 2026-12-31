@@ -1,6 +1,6 @@
 {
   "name": "primitive-worker-planner",
-  "version": "1.5.0",
+  "version": "1.8.1",
   "description": "Choose where a background job runs, plan a Next.js or SvelteKit report, or compare queue waits against a deadline. Both tools run locally.",
   "mcpServers": {
     "worker_planner": {

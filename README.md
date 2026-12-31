@@ -38,17 +38,17 @@ Check your organization’s policy, review the permission prompt and stop
 on any error.
 
 If the release download fails, decline a fallback clone. The Git checkout
-contains the packager. The [release ZIP](https://github.com/primitivesystemsdev/primitive-worker-planner/releases/tag/v1.5.0)
+contains the packager. The [release ZIP](https://github.com/primitivesystemsdev/primitive-worker-planner/releases/tag/v1.8.1)
 contains the bundled server.
 
 ```sh
-gemini extensions install https://github.com/primitivesystemsdev/primitive-worker-planner --ref v1.5.0 &&
+gemini extensions install https://github.com/primitivesystemsdev/primitive-worker-planner --ref v1.8.1 &&
 gemini extensions disable primitive-worker-planner --scope user &&
 gemini extensions enable primitive-worker-planner --scope workspace &&
 gemini extensions list
 ```
 
-Check the row for `primitive-worker-planner (1.5.0)`. Run
+Check the row for `primitive-worker-planner (1.8.1)`. Run
 `gemini extensions list` again from another project before starting a chat.
 
 | Where you run it | Enabled (User) | Enabled (Workspace) |
@@ -72,7 +72,7 @@ recheck access and call `await orderReport(id, month).confirm()` with the
 original ID and month. In the November demo leave the box unchecked and
 choose **Check report**. Keep those values out of chat.
 
-For a new monthly report on live PostgreSQL orders, use 1.4.0 or 1.5.0.
+The monthly orders example reads live PostgreSQL rows.
 Keep a queue that already meets the deadline. Gemini may send prompts
 and results to a model. Use only these sample facts.
 
@@ -89,12 +89,12 @@ and results to a model. Use only these sample facts.
 ```
 
 Omit `includeExample`. Expect `database_queue` and `nextReport`. Offline,
-use the [matching 1.5.0 script and verified files](#try-a-90-second-report-offline)
+use the [matching 1.8.1 script and verified files](#try-a-90-second-report-offline)
 to print `nextReport` directly without a model. For the MCPB use `mcpb`
 instead of `gemini`.
 
 ```sh
-node smoke-1.5.0.mjs "/absolute/path/to/unpacked folder" --monthly gemini
+node smoke-1.8.1.mjs "/absolute/path/to/unpacked folder" --monthly gemini
 ```
 
 Only with approval, run the printed `plan` in the Next.js 16 TypeScript
@@ -143,11 +143,11 @@ labels. Leave the report and its inputs out of the chat.
 choose **Check result**. For a hosted report, sign in as the original user
 and check the same request. Don’t submit again or paste IDs into chat.
 
-For a new report, try the [verified 1.5.0 script and files](#try-a-90-second-report-offline)
+For a new report, try the [verified 1.8.1 script and files](#try-a-90-second-report-offline)
 without Gemini. Use `mcpb` for the original MCPB.
 
 ```sh
-node smoke-1.5.0.mjs "/absolute/path/to/unpacked folder" --svelte gemini
+node smoke-1.8.1.mjs "/absolute/path/to/unpacked folder" --svelte gemini
 ```
 
 This checks both paths and prints the `svelteReport` for an app without
@@ -184,11 +184,15 @@ once from `app/`. Restart Vite and choose **Check result**.
 
 ## Preview a report route before choosing a database
 
-For a new report, suppose the app and worker have separate disks. The
-report needs current rows from PostgreSQL and there’s no queue yet.
+Suppose the app and worker have separate disks and there’s no queue yet.
+For a new **approved statement**, save an immutable snapshot with the owner,
+revision and ordered inputs before returning 202. With permission,
+edit a synthetic draft after saving and check that a retry produces the same
+PDF. Recheck access to every page on download. Skip the live query and sample
+route for this case.
 
-> Call `choose_worker_placement` with these facts. Show me the decision and
-> sample route. Stop before downloading anything or running commands.
+> Call `choose_worker_placement` with these synthetic facts. Show me the
+> recovery check and the two choices. Don’t download files or run commands.
 
 ```json
 {
@@ -198,26 +202,24 @@ report needs current rows from PostgreSQL and there’s no queue yet.
   "sharedPrivateDisk": false,
   "calculation": "other",
   "jobSize": "unknown",
-  "data": "sensitive",
-  "includeExample": true
+  "data": "sensitive"
 }
 ```
 
-Expect `database_queue`. Read `nextCheck` before using any commands. Omit
-`includeExample` for just the decision. If an existing queue meets the
+Expect `database_queue`. Read `nextCheck`. If an existing queue meets the
 deadline, keep it.
 
 **Your own query.** Skip the sample orders commands. [Use `--report`][setup]
 for a read-only TypeScript query. The app and worker need the same primary.
 Each attempt reads current rows. Keep the result within 64 KiB of JSON.
-If you need the answer as of approval, save a snapshot.
 
 In the [disposable bills example][bills], save Alice’s `due-1` once. Mark her
 October 11 bill paid before pickup. Confirm the original request. If it’s
 pending and no worker is running, follow the worker steps and confirm again.
 Expect one overdue bill instead of two. Bob should see `missing` for that ID.
 
-**Sample orders.** With permission, start in an empty private folder with npm 11
+**Sample orders.** Add `"includeExample": true` to the facts to preview the route.
+With permission, start in an empty private folder with npm 11
 and Node 24.24+ on 24.x or 26.15.1+ on 26.x. `example.setup` may download
 First Worker 0.52.0. Review the generated route before running `example.test`.
 The tests check that the route rejects requests without an owner. They need
@@ -238,11 +240,11 @@ show a different queue’s `demo-1`. Stop on an error, missing ID or conflict
 even if confirmation exits successfully.
 
 **First time?** To see the steps for one machine with a shared private disk,
-use the [verified 1.5.0 script and unpacked ZIP](#try-a-90-second-report-offline).
+use the [verified 1.8.1 script and unpacked ZIP](#try-a-90-second-report-offline).
 For the matching MCPB, replace `gemini` with `mcpb`.
 
 ```sh
-node smoke-1.5.0.mjs "/absolute/path/to/unpacked folder" --forecast gemini
+node smoke-1.8.1.mjs "/absolute/path/to/unpacked folder" --forecast gemini
 ```
 
 This prints the planner’s instructions as JSON. It downloads nothing and runs
@@ -285,23 +287,23 @@ and restart Gemini CLI.
 ## Try a 90-second report offline
 
 Use Node 22.24 or later. Start with a [verified Gemini ZIP](#verify-the-release-offline)
-or the [original 1.5.0 MCPB](#build-from-the-original-planner). If you use
+or the [original 1.8.1 MCPB](#build-from-the-original-planner). If you use
 the MCPB, check its digest below and unpack it as a ZIP into a new private
 folder. Stop if the digest differs.
 No model, account, npm install or editor configuration is needed.
 
-Download [the 1.5.0 `smoke-1.5.0.mjs`](https://raw.githubusercontent.com/primitivesystemsdev/primitive-worker-planner/v1.5.0/smoke-1.5.0.mjs)
+Download [the 1.8.1 `smoke-1.8.1.mjs`](https://raw.githubusercontent.com/primitivesystemsdev/primitive-worker-planner/v1.8.1/smoke-1.8.1.mjs)
 separately into an empty private folder. Review the script and server. Check
-`shasum -a 256 smoke-1.5.0.mjs` on macOS or `sha256sum smoke-1.5.0.mjs` on Linux.
+`shasum -a 256 smoke-1.8.1.mjs` on macOS or `sha256sum smoke-1.8.1.mjs` on Linux.
 Stop unless the first column is
 
-`f731d9ceea6ca08d21468c1437f0e1c84f21634a6fa4ed234fe38e20b1f133a7`
+`cee48d9b88f46521e88f6765f2b259d971b26ed757276703492319ee7df4f55f`
 
 Pass the absolute path to the folder containing `server.mjs`. Use `mcpb`
 instead of `gemini` for the original MCPB.
 
 ```sh
-node smoke-1.5.0.mjs "/absolute/path/to/unpacked folder" --report gemini
+node smoke-1.8.1.mjs "/absolute/path/to/unpacked folder" --report gemini
 ```
 
 This checks all five files before asking the local planner about one
@@ -312,18 +314,19 @@ the case that fits.
 
 - `workingQueue` keeps the existing queue if it meets the completion deadline.
 - `oneMachine` uses a shared private directory on persistent local disk.
-- `liveOrders` tells you what to confirm after a lost reply and how to test live rows.
+- `liveOrders` explains how to check a lost reply first and when to freeze an
+  [approved statement](#preview-a-report-route-before-choosing-a-database) or read live rows.
 - `fixedSnapshot` compares two hosts for a small, non-sensitive TypeScript calculation.
 
 For a first Next.js job, [try the offline report kit](https://github.com/primitivesystemsdev/examples/releases/tag/next-offline-c1dea2ef).
 Follow its checksum and `START.md` instructions on macOS or Linux with
 Node 24.24+ in the 24.x line.
-Choose the orders test for `liveOrders` or the TypeScript test for `fixedSnapshot`.
+Choose the orders test for live rows or the TypeScript test for `fixedSnapshot`.
 Both recover a result after a lost reply with no live job.
 
 ## Verify the release offline
 
-Use the **primitive-worker-planner.zip** [release asset](https://github.com/primitivesystemsdev/primitive-worker-planner/releases/tag/v1.5.0).
+Use the **primitive-worker-planner.zip** [release asset](https://github.com/primitivesystemsdev/primitive-worker-planner/releases/tag/v1.8.1).
 Skip the automatic source archives.
 
 The ZIP is unsigned. From the download directory, run
@@ -331,21 +334,24 @@ The ZIP is unsigned. From the download directory, run
 `sha256sum primitive-worker-planner.zip` on Linux. Stop unless the first
 column matches this SHA-256 digest.
 
-`e9fd6829d607d8a7fae3ad28242f6f65e4141724dde592e9d7bc08c3f022ffc0`
+`21fbce27c7c21c811b979b1bd313277ca22305ed914d3e18b9bb6ee68e3a3317`
 
 Extract the ZIP into a new private folder only you can change. To check
 the Gemini extension, use [the verified script](#try-a-90-second-report-offline)
-or a checkout of `v1.5.0`. Review it and the server before running them. Pass
+or a checkout of `v1.8.1`. Review it and the server before running them. Pass
 the absolute path to the folder with `gemini-extension.json` and `server.mjs`.
 
 ```sh
-node smoke-1.5.0.mjs "/absolute/path/to/unpacked folder"
+node smoke-1.8.1.mjs "/absolute/path/to/unpacked folder"
 ```
 
 It checks all five files before starting the local server with your
 permissions. It tests all six placement options and both
 sample deadlines. It checks the optional examples without running their
 commands. It needs no Gemini session.
+
+Already on 1.5.0? Keep its [matching files and checks](https://github.com/primitivesystemsdev/primitive-worker-planner/blob/v1.5.0/README.md#try-a-90-second-report-offline).
+Its live query advice applies only if later edits should appear.
 
 Keep the [1.4.0 ZIP](https://github.com/primitivesystemsdev/primitive-worker-planner/releases/tag/v1.4.0)
 or [1.4.0 MCPB](https://github.com/primitivesystemsdev/examples/releases/download/worker-planner-v1.4.0/primitive-worker-planner-1.4.0.mcpb)
@@ -363,7 +369,7 @@ Already using 1.3.0? Keep the [1.3.0 ZIP](https://github.com/primitivesystemsdev
 or [1.3.0 MCPB](https://github.com/primitivesystemsdev/examples/releases/download/worker-planner-v1.3.0/primitive-worker-planner-1.3.0.mcpb)
 with the [1.3.0 instructions](https://github.com/primitivesystemsdev/primitive-worker-planner/blob/v1.3.0/README.md#try-a-90-second-report-offline)
 and [smoke-1.3.mjs](https://raw.githubusercontent.com/primitivesystemsdev/primitive-worker-planner/v1.3.0/smoke-1.3.mjs).
-The new script checks 1.5.0 only.
+The new script checks 1.8.1 only.
 
 For the [1.2.0 ZIP](https://github.com/primitivesystemsdev/primitive-worker-planner/releases/tag/v1.2.0)
 or [1.2.0 MCPB](https://github.com/primitivesystemsdev/examples/releases/download/worker-planner-v1.2.0/primitive-worker-planner-1.2.0.mcpb),
@@ -375,19 +381,19 @@ for that version.
 
 ## Build from the original planner
 
-Download the [original Worker Planner 1.5.0 MCPB](https://github.com/primitivesystemsdev/examples/releases/download/worker-planner-v1.5.0/primitive-worker-planner-1.5.0.mcpb)
+Download the [original Worker Planner 1.8.1 MCPB](https://github.com/primitivesystemsdev/examples/releases/download/worker-planner-v1.8.1/primitive-worker-planner-1.8.1.mcpb)
 and check its SHA-256 digest before unpacking or building. Stop unless it matches
 
-`b3dfe958e116cb0ce5011d44cebd2d6de786d78b25a78cb3e41877dd4dceb26b`
+`6fe02af73ebd099fd9789db487246bb8782cf79af4d8b3615e5818d1552fda47`
 
 Both formats contain the same `server.mjs` with SHA-256
-`97b0d73c750aa441f52a0a402338130a68605995fcb54561f3a3a42fcf15de03`.
+`545c3665c935ad7263f558cf2e89c529f54a054f8b4b95a9abc7d5939d3aab37`.
 
-Check out this repository at `v1.5.0`. In the checkout, use Python 3 with
+Check out this repository at `v1.8.1`. In the checkout, use Python 3 with
 the downloaded file in the parent directory.
 
 ```sh
-python3 package.py ../primitive-worker-planner-1.5.0.mcpb rebuilt.zip
+python3 package.py ../primitive-worker-planner-1.8.1.mcpb rebuilt.zip
 ```
 
 Compare the printed hash with the release hash. The packager checks the
@@ -402,7 +408,7 @@ The [MIT license](LICENSE) covers this first-party example, including
 The bundled [Worker Planner][planner-source]
 retains its license and third-party notices.
 
-[planner-source]: https://github.com/primitivesystemsdev/examples/tree/worker-planner-v1.5.0/examples/worker-planner
+[planner-source]: https://github.com/primitivesystemsdev/examples/tree/worker-planner-v1.8.1/examples/worker-planner
 [query]: https://github.com/primitivesystemsdev/examples/blob/fce29af429c2030d625591dd95323ed5e98e5de8/examples/postgres-report/README.md#use-your-own-tables
 [setup]: https://github.com/primitivesystemsdev/examples/blob/fce29af429c2030d625591dd95323ed5e98e5de8/examples/first-worker-package/README.md#bring-your-own-postgresql-query
 [bills]: https://github.com/primitivesystemsdev/examples/blob/fce29af429c2030d625591dd95323ed5e98e5de8/examples/postgres-report/README.md#try-a-query
